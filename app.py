@@ -11,7 +11,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
 from reportlab.lib.styles import getSampleStyleSheet
 
-from analyzer.fast_analyzer_op import analyze_apk
+from analyzer.fast_analyzer import analyze_apk
 
 
 # ============================================================
