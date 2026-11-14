@@ -1,0 +1,8 @@
+python -m streamlit run app.pystreamlit
+pandas
+numpy
+scikit-learn
+joblib
+matplotlib
+androguard
+reportlab

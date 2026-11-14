@@ -1,0 +1,13 @@
+
+[server]
+maxUploadSize = 1024
+maxMessageSize = 1024
+
+[theme]
+base = "dark"
+primaryColor = "#00D4FF"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#111C2E"
+textColor = "#EAF2FF"
+font = "sans serif"
+

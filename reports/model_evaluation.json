@@ -1,0 +1,52 @@
+{
+  "dataset": "drebin-215-dataset-5560malware-9476-benign.csv",
+  "rows": 15036,
+  "features": 215,
+  "test_size": 0.2,
+  "random_state": 42,
+  "production_model": "RandomForestClassifier(n_estimators=100, random_state=42)",
+  "production_metrics": {
+    "accuracy": 0.988031914893617,
+    "precision_malware": 0.9908759124087592,
+    "recall_malware": 0.9766187050359713,
+    "f1_malware": 0.9836956521739131,
+    "confusion_matrix_labels_benign_malware": [
+      [
+        1886,
+        10
+      ],
+      [
+        26,
+        1086
+      ]
+    ]
+  },
+  "classification_report": {
+    "Benign": {
+      "precision": 0.9864016736401674,
+      "recall": 0.9947257383966245,
+      "f1-score": 0.990546218487395,
+      "support": 1896.0
+    },
+    "Malware": {
+      "precision": 0.9908759124087592,
+      "recall": 0.9766187050359713,
+      "f1-score": 0.9836956521739131,
+      "support": 1112.0
+    },
+    "accuracy": 0.988031914893617,
+    "macro avg": {
+      "precision": 0.9886387930244633,
+      "recall": 0.9856722217162979,
+      "f1-score": 0.987120935330654,
+      "support": 3008.0
+    },
+    "weighted avg": {
+      "precision": 0.9880557140360032,
+      "recall": 0.988031914893617,
+      "f1-score": 0.9880136953023578,
+      "support": 3008.0
+    }
+  },
+  "note": "Held-out test split metrics; not a guarantee of real-world detection performance."
+}
