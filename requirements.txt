@@ -1,8 +1,11 @@
 scikit-learn==1.8.0
 pandas
 numpy
-scikit-learn
 joblib
 matplotlib
 androguard
 reportlab
+streamlit
+fastapi
+uvicorn
+python-multipart

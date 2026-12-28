@@ -2,51 +2,427 @@
   "dataset": "drebin-215-dataset-5560malware-9476-benign.csv",
   "rows": 15036,
   "features": 215,
-  "test_size": 0.2,
+  "test_size": 0.19998669859005055,
+  "test_rows": 3007,
+  "train_rows": 12029,
+  "test_class_counts_benign_malware": {
+    "benign": 1895,
+    "malware_suspicious": 1112
+  },
   "random_state": 42,
+  "evaluation_protocol": "One stratified group holdout from the DREBIN table; identical feature signatures are kept in one partition and all listed models use the same split.",
+  "validation_scope": "DREBIN dataset only. No independent labeled APK validation set is available.",
+  "exact_duplicate_audit": {
+    "repeated_feature_rows": 10049,
+    "feature_signatures_with_conflicting_labels": 3,
+    "identical_feature_signatures_in_both_splits": 0,
+    "potential_exact_duplicate_split_leakage": false
+  },
   "production_model": "RandomForestClassifier(n_estimators=100, random_state=42)",
   "production_metrics": {
-    "accuracy": 0.988031914893617,
-    "precision_malware": 0.9908759124087592,
-    "recall_malware": 0.9766187050359713,
-    "f1_malware": 0.9836956521739131,
+    "accuracy": 0.9710675091453276,
+    "precision_malware": 0.9876308277830638,
+    "recall_malware": 0.9334532374100719,
+    "f1_malware": 0.9597780859916782,
     "confusion_matrix_labels_benign_malware": [
       [
-        1886,
-        10
+        1882,
+        13
       ],
       [
-        26,
-        1086
+        74,
+        1038
       ]
     ]
   },
   "classification_report": {
     "Benign": {
-      "precision": 0.9864016736401674,
-      "recall": 0.9947257383966245,
-      "f1-score": 0.990546218487395,
-      "support": 1896.0
+      "precision": 0.9621676891615542,
+      "recall": 0.9931398416886543,
+      "f1-score": 0.9774084653336795,
+      "support": 1895.0
     },
-    "Malware": {
-      "precision": 0.9908759124087592,
-      "recall": 0.9766187050359713,
-      "f1-score": 0.9836956521739131,
+    "Malware/Suspicious": {
+      "precision": 0.9876308277830638,
+      "recall": 0.9334532374100719,
+      "f1-score": 0.9597780859916782,
       "support": 1112.0
     },
-    "accuracy": 0.988031914893617,
+    "accuracy": 0.9710675091453276,
     "macro avg": {
-      "precision": 0.9886387930244633,
-      "recall": 0.9856722217162979,
-      "f1-score": 0.987120935330654,
-      "support": 3008.0
+      "precision": 0.974899258472309,
+      "recall": 0.9632965395493631,
+      "f1-score": 0.9685932756626789,
+      "support": 3007.0
     },
     "weighted avg": {
-      "precision": 0.9880557140360032,
-      "recall": 0.988031914893617,
-      "f1-score": 0.9880136953023578,
-      "support": 3008.0
+      "precision": 0.9715840543584675,
+      "recall": 0.9710675091453276,
+      "f1-score": 0.9708886842135247,
+      "support": 3007.0
     }
   },
-  "note": "Held-out test split metrics; not a guarantee of real-world detection performance."
+  "model_evaluations": {
+    "Random Forest (production baseline)": {
+      "metrics": {
+        "accuracy": 0.9710675091453276,
+        "precision_malware": 0.9876308277830638,
+        "recall_malware": 0.9334532374100719,
+        "f1_malware": 0.9597780859916782
+      },
+      "confusion_matrix_labels_benign_malware": [
+        [
+          1882,
+          13
+        ],
+        [
+          74,
+          1038
+        ]
+      ],
+      "classification_report": {
+        "Benign": {
+          "precision": 0.9621676891615542,
+          "recall": 0.9931398416886543,
+          "f1-score": 0.9774084653336795,
+          "support": 1895.0
+        },
+        "Malware/Suspicious": {
+          "precision": 0.9876308277830638,
+          "recall": 0.9334532374100719,
+          "f1-score": 0.9597780859916782,
+          "support": 1112.0
+        },
+        "accuracy": 0.9710675091453276,
+        "macro avg": {
+          "precision": 0.974899258472309,
+          "recall": 0.9632965395493631,
+          "f1-score": 0.9685932756626789,
+          "support": 3007.0
+        },
+        "weighted avg": {
+          "precision": 0.9715840543584675,
+          "recall": 0.9710675091453276,
+          "f1-score": 0.9708886842135247,
+          "support": 3007.0
+        }
+      }
+    },
+    "Extra Trees": {
+      "metrics": {
+        "accuracy": 0.9707349517791819,
+        "precision_malware": 0.9848484848484849,
+        "recall_malware": 0.935251798561151,
+        "f1_malware": 0.959409594095941
+      },
+      "confusion_matrix_labels_benign_malware": [
+        [
+          1879,
+          16
+        ],
+        [
+          72,
+          1040
+        ]
+      ],
+      "classification_report": {
+        "Benign": {
+          "precision": 0.9630958482829318,
+          "recall": 0.99155672823219,
+          "f1-score": 0.9771190847633905,
+          "support": 1895.0
+        },
+        "Malware/Suspicious": {
+          "precision": 0.9848484848484849,
+          "recall": 0.935251798561151,
+          "f1-score": 0.959409594095941,
+          "support": 1112.0
+        },
+        "accuracy": 0.9707349517791819,
+        "macro avg": {
+          "precision": 0.9739721665657084,
+          "recall": 0.9634042633966705,
+          "f1-score": 0.9682643394296657,
+          "support": 3007.0
+        },
+        "weighted avg": {
+          "precision": 0.9711400557524679,
+          "recall": 0.9707349517791819,
+          "f1-score": 0.9705700479751617,
+          "support": 3007.0
+        }
+      }
+    },
+    "Decision Tree": {
+      "metrics": {
+        "accuracy": 0.9557698703026272,
+        "precision_malware": 0.9429864253393665,
+        "recall_malware": 0.9370503597122302,
+        "f1_malware": 0.9400090211998195
+      },
+      "confusion_matrix_labels_benign_malware": [
+        [
+          1832,
+          63
+        ],
+        [
+          70,
+          1042
+        ]
+      ],
+      "classification_report": {
+        "Benign": {
+          "precision": 0.9631966351209253,
+          "recall": 0.9667546174142481,
+          "f1-score": 0.9649723465894127,
+          "support": 1895.0
+        },
+        "Malware/Suspicious": {
+          "precision": 0.9429864253393665,
+          "recall": 0.9370503597122302,
+          "f1-score": 0.9400090211998195,
+          "support": 1112.0
+        },
+        "accuracy": 0.9557698703026272,
+        "macro avg": {
+          "precision": 0.9530915302301459,
+          "recall": 0.9519024885632391,
+          "f1-score": 0.9524906838946161,
+          "support": 3007.0
+        },
+        "weighted avg": {
+          "precision": 0.9557228229236878,
+          "recall": 0.9557698703026272,
+          "f1-score": 0.9557408142205308,
+          "support": 3007.0
+        }
+      }
+    },
+    "Logistic Regression": {
+      "metrics": {
+        "accuracy": 0.9640838044562687,
+        "precision_malware": 0.9709193245778611,
+        "recall_malware": 0.9307553956834532,
+        "f1_malware": 0.9504132231404959
+      },
+      "confusion_matrix_labels_benign_malware": [
+        [
+          1864,
+          31
+        ],
+        [
+          77,
+          1035
+        ]
+      ],
+      "classification_report": {
+        "Benign": {
+          "precision": 0.9603297269448737,
+          "recall": 0.9836411609498681,
+          "f1-score": 0.9718456725755996,
+          "support": 1895.0
+        },
+        "Malware/Suspicious": {
+          "precision": 0.9709193245778611,
+          "recall": 0.9307553956834532,
+          "f1-score": 0.9504132231404959,
+          "support": 1112.0
+        },
+        "accuracy": 0.9640838044562687,
+        "macro avg": {
+          "precision": 0.9656245257613674,
+          "recall": 0.9571982783166606,
+          "f1-score": 0.9611294478580478,
+          "support": 3007.0
+        },
+        "weighted avg": {
+          "precision": 0.9642458002963477,
+          "recall": 0.9640838044562687,
+          "f1-score": 0.9639198715207824,
+          "support": 3007.0
+        }
+      }
+    },
+    "Linear SVM": {
+      "metrics": {
+        "accuracy": 0.9664117060192883,
+        "precision_malware": 0.9667590027700831,
+        "recall_malware": 0.9415467625899281,
+        "f1_malware": 0.9539863325740319
+      },
+      "confusion_matrix_labels_benign_malware": [
+        [
+          1859,
+          36
+        ],
+        [
+          65,
+          1047
+        ]
+      ],
+      "classification_report": {
+        "Benign": {
+          "precision": 0.9662162162162162,
+          "recall": 0.9810026385224274,
+          "f1-score": 0.973553286200576,
+          "support": 1895.0
+        },
+        "Malware/Suspicious": {
+          "precision": 0.9667590027700831,
+          "recall": 0.9415467625899281,
+          "f1-score": 0.9539863325740319,
+          "support": 1112.0
+        },
+        "accuracy": 0.9664117060192883,
+        "macro avg": {
+          "precision": 0.9664876094931496,
+          "recall": 0.9612747005561777,
+          "f1-score": 0.9637698093873039,
+          "support": 3007.0
+        },
+        "weighted avg": {
+          "precision": 0.9664169407416237,
+          "recall": 0.9664117060192883,
+          "f1-score": 0.966317352568146,
+          "support": 3007.0
+        }
+      }
+    },
+    "MLP Neural Network": {
+      "metrics": {
+        "accuracy": 0.969737279680745,
+        "precision_malware": 0.9829706717123936,
+        "recall_malware": 0.9343525179856115,
+        "f1_malware": 0.9580451821115722
+      },
+      "confusion_matrix_labels_benign_malware": [
+        [
+          1877,
+          18
+        ],
+        [
+          73,
+          1039
+        ]
+      ],
+      "classification_report": {
+        "Benign": {
+          "precision": 0.9625641025641025,
+          "recall": 0.9905013192612138,
+          "f1-score": 0.976332899869961,
+          "support": 1895.0
+        },
+        "Malware/Suspicious": {
+          "precision": 0.9829706717123936,
+          "recall": 0.9343525179856115,
+          "f1-score": 0.9580451821115722,
+          "support": 1112.0
+        },
+        "accuracy": 0.969737279680745,
+        "macro avg": {
+          "precision": 0.9727673871382481,
+          "recall": 0.9624269186234127,
+          "f1-score": 0.9671890409907666,
+          "support": 3007.0
+        },
+        "weighted avg": {
+          "precision": 0.9701105291995863,
+          "recall": 0.969737279680745,
+          "f1-score": 0.9695700325113549,
+          "support": 3007.0
+        }
+      }
+    },
+    "Hybrid MLP-SVM": {
+      "metrics": {
+        "accuracy": 0.9777186564682407,
+        "precision_malware": 0.9762989972652689,
+        "recall_malware": 0.9631294964028777,
+        "f1_malware": 0.9696695337256678
+      },
+      "confusion_matrix_labels_benign_malware": [
+        [
+          1869,
+          26
+        ],
+        [
+          41,
+          1071
+        ]
+      ],
+      "classification_report": {
+        "Benign": {
+          "precision": 0.9785340314136126,
+          "recall": 0.9862796833773088,
+          "f1-score": 0.9823915900131406,
+          "support": 1895.0
+        },
+        "Malware/Suspicious": {
+          "precision": 0.9762989972652689,
+          "recall": 0.9631294964028777,
+          "f1-score": 0.9696695337256678,
+          "support": 1112.0
+        },
+        "accuracy": 0.9777186564682407,
+        "macro avg": {
+          "precision": 0.9774165143394408,
+          "recall": 0.9747045898900932,
+          "f1-score": 0.9760305618694042,
+          "support": 3007.0
+        },
+        "weighted avg": {
+          "precision": 0.9777075073121966,
+          "recall": 0.9777186564682407,
+          "f1-score": 0.9776869253667588,
+          "support": 3007.0
+        }
+      }
+    },
+    "Hybrid MLP-Decision Tree": {
+      "metrics": {
+        "accuracy": 0.9737279680744928,
+        "precision_malware": 0.9699727024567789,
+        "recall_malware": 0.9586330935251799,
+        "f1_malware": 0.9642695612844867
+      },
+      "confusion_matrix_labels_benign_malware": [
+        [
+          1862,
+          33
+        ],
+        [
+          46,
+          1066
+        ]
+      ],
+      "classification_report": {
+        "Benign": {
+          "precision": 0.9758909853249476,
+          "recall": 0.9825857519788919,
+          "f1-score": 0.9792269261109651,
+          "support": 1895.0
+        },
+        "Malware/Suspicious": {
+          "precision": 0.9699727024567789,
+          "recall": 0.9586330935251799,
+          "f1-score": 0.9642695612844867,
+          "support": 1112.0
+        },
+        "accuracy": 0.9737279680744928,
+        "macro avg": {
+          "precision": 0.9729318438908632,
+          "recall": 0.9706094227520359,
+          "f1-score": 0.9717482436977258,
+          "support": 3007.0
+        },
+        "weighted avg": {
+          "precision": 0.9737023818831773,
+          "recall": 0.9737279680744928,
+          "f1-score": 0.9736956358924603,
+          "support": 3007.0
+        }
+      }
+    }
+  },
+  "note": "Held-out DREBIN metrics only. They do not establish detection performance on real-world APK files."
 }

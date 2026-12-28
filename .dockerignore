@@ -1,0 +1,16 @@
+.git
+.venv
+venv
+__pycache__
+*.py[cod]
+*.apk
+*.apks
+*.xapk
+*.db
+*.sqlite
+*.sqlite3
+reports/*_malware_report.pdf
+android/.gradle
+android/**/build
+node_modules
+cloudflare/node_modules

@@ -1,7 +1,11 @@
+import json
 import os
-import sqlite3
+import re
+from pathlib import Path
 import tempfile
+from io import BytesIO
 from datetime import datetime
+from html import escape
 
 import streamlit as st
 import pandas as pd
@@ -193,44 +197,18 @@ st.markdown(
 # PATHS
 # ============================================================
 
-MODEL_PATH = "model/malware_model.pkl"
-
+PROJECT_ROOT = Path(__file__).resolve().parent
+MODEL_PATH = PROJECT_ROOT / "model" / "malware_model.pkl"
 DATASET_PATH = (
-    "dataset/"
-    "drebin-215-dataset-5560malware-9476-benign.csv"
+    PROJECT_ROOT / "dataset" / "drebin-215-dataset-5560malware-9476-benign.csv"
 )
-
-DB_PATH = "scan_history.db"
-REPORT_FOLDER = "reports"
+MODEL_COMPARISON_PATH = PROJECT_ROOT / "reports" / "model_comparison.csv"
+MODEL_EVALUATION_PATH = PROJECT_ROOT / "reports" / "model_evaluation.json"
 
 
 # ============================================================
-# DATABASE
+# SESSION-LOCAL SCAN HISTORY
 # ============================================================
-
-def init_database():
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS scan_history (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            scan_time TEXT,
-            file_name TEXT,
-            package_name TEXT,
-            result TEXT,
-            benign_probability REAL,
-            malware_probability REAL,
-            apk_size REAL,
-            analysis_time REAL
-        )
-        """
-    )
-
-    conn.commit()
-    conn.close()
-
 
 def save_scan(
     file_name,
@@ -239,58 +217,23 @@ def save_scan(
     benign_probability,
     malware_probability,
     apk_size,
-    analysis_time
+    analysis_time,
 ):
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-
-    cursor.execute(
-        """
-        INSERT INTO scan_history (
-            scan_time,
-            file_name,
-            package_name,
-            result,
-            benign_probability,
-            malware_probability,
-            apk_size,
-            analysis_time
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            file_name,
-            package_name,
-            result,
-            benign_probability,
-            malware_probability,
-            apk_size,
-            analysis_time
-        )
-    )
-
-    conn.commit()
-    conn.close()
+    history = st.session_state.setdefault("scan_history", [])
+    history.insert(0, {
+        "scan_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "file_name": file_name,
+        "package_name": package_name,
+        "result": result,
+        "benign_probability": benign_probability,
+        "malware_probability": malware_probability,
+        "apk_size": apk_size,
+        "analysis_time": analysis_time,
+    })
 
 
 def get_scan_history():
-    conn = sqlite3.connect(DB_PATH)
-
-    history = pd.read_sql_query(
-        """
-        SELECT *
-        FROM scan_history
-        ORDER BY id DESC
-        """,
-        conn
-    )
-
-    conn.close()
-    return history
-
-
-init_database()
+    return pd.DataFrame(st.session_state.get("scan_history", []))
 
 
 # ============================================================
@@ -299,6 +242,8 @@ init_database()
 
 if "last_scan" not in st.session_state:
     st.session_state.last_scan = None
+if "scan_history" not in st.session_state:
+    st.session_state.scan_history = []
 
 
 # ============================================================
@@ -335,20 +280,23 @@ def generate_pdf(
     permissions,
     detected_features,
     apk_size,
-    analysis_time
+    analysis_time,
+    model_name="Random Forest",
+    feature_sources=None,
 ):
-    os.makedirs(REPORT_FOLDER, exist_ok=True)
+    # Upload names are user-controlled. Keep a short, plain download name.
+    base_name = Path(str(file_name)).name
+    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(base_name).stem).strip("._-")
+    safe_name = (safe_name or "android_app")[:80]
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    download_name = f"{safe_name}_{timestamp}_malware_report.pdf"
+    output = BytesIO()
+    file_text = escape(str(file_name), quote=False)
+    package_text = escape(str(package_name), quote=False)
+    result_text = escape(str(result), quote=False)
+    model_text = escape(str(model_name), quote=False)
 
-    safe_name = os.path.splitext(file_name)[0]
-    pdf_path = os.path.join(
-        REPORT_FOLDER,
-        f"{safe_name}_malware_report.pdf"
-    )
-
-    document = SimpleDocTemplate(
-        pdf_path,
-        pagesize=A4
-    )
+    document = SimpleDocTemplate(output, pagesize=A4)
 
     styles = getSampleStyleSheet()
     story = []
@@ -363,13 +311,13 @@ def generate_pdf(
 
     story.append(
         Paragraph(
-            f"<b>File:</b> {file_name}",
+            f"<b>File:</b> {file_text}",
             styles["Normal"]
         )
     )
     story.append(
         Paragraph(
-            f"<b>Package:</b> {package_name}",
+            f"<b>Package:</b> {package_text}",
             styles["Normal"]
         )
     )
@@ -398,10 +346,11 @@ def generate_pdf(
 
     story.append(
         Paragraph(
-            f"<b>Detection Result:</b> {result}",
+            f"<b>Detection Result:</b> {result_text}",
             styles["Heading2"]
         )
     )
+    story.append(Paragraph(f"<b>Model:</b> {model_text}", styles["Normal"]))
     story.append(
         Paragraph(
             f"Benign Probability: "
@@ -430,7 +379,7 @@ def generate_pdf(
         for permission in permissions:
             story.append(
                 Paragraph(
-                    f"• {permission}",
+                    f"• {escape(str(permission), quote=False)}",
                     styles["Normal"]
                 )
             )
@@ -452,10 +401,13 @@ def generate_pdf(
     )
 
     if detected_features:
+        feature_sources = feature_sources or {}
         for feature in detected_features:
+            sources = ", ".join(feature_sources.get(feature, [])) or "source unavailable"
             story.append(
                 Paragraph(
-                    f"• {feature}",
+                    f"• {escape(str(feature), quote=False)} — "
+                    f"<i>{escape(sources, quote=False)}</i>",
                     styles["Normal"]
                 )
             )
@@ -480,7 +432,7 @@ def generate_pdf(
     )
 
     document.build(story)
-    return pdf_path
+    return output.getvalue(), download_name
 
 
 # ============================================================
@@ -629,9 +581,14 @@ elif page == "🔍 APK Scanner":
     st.title("Scan an APK")
 
     st.write(
-        "Upload an Android application and inspect "
-        "permissions, static indicators and the "
-        "machine-learning prediction."
+        "Choose an APK to inspect its permissions and static indicators, "
+        "then review the model prediction and download a report."
+    )
+    st.info(
+        "On Android, use the system file picker to choose the APK. "
+        "This web scanner analyzes only the file you select; it cannot "
+        "inspect apps already installed on your phone. The APK is removed "
+        "from temporary storage after analysis."
     )
 
     st.divider()
@@ -654,7 +611,8 @@ elif page == "🔍 APK Scanner":
 
     uploaded_file = st.file_uploader(
         "Choose an APK file",
-        type=["apk"]
+        type=["apk"],
+        help="Select one APK from your device. Maximum upload size is 1 GB."
     )
 
     if uploaded_file is not None:
@@ -719,6 +677,7 @@ elif page == "🔍 APK Scanner":
                 benign_probability = result["benign_probability"]
                 malware_probability = result["malware_probability"]
                 detected_features = result["detected_features"]
+                feature_sources = result.get("feature_sources", {})
 
                 st.session_state.last_scan = {
                     "file_name": uploaded_file.name,
@@ -729,6 +688,7 @@ elif page == "🔍 APK Scanner":
                     "malware_probability": malware_probability,
                     "permissions": permissions,
                     "detected_features": detected_features,
+                    "feature_sources": feature_sources,
                     "apk_size": result["apk_size_mb"],
                     "analysis_time": result["total_analysis_time"]
                 }
@@ -838,8 +798,6 @@ elif page == "🔍 APK Scanner":
 
                 st.divider()
 
-                st.subheader("Risk Indicators")
-
                 col1, col2, col3 = st.columns(3)
 
                 with col1:
@@ -855,10 +813,12 @@ elif page == "🔍 APK Scanner":
                     )
 
                 with col3:
-                    st.metric(
-                        "Methods Analyzed",
+                    methods_value = (
                         f"{result.get('methods_checked', 0):,}"
+                        if result.get("analysis_mode") == "DETAILED APK MODE"
+                        else "Skipped for large APK"
                     )
+                    st.metric("Methods Parsed", methods_value)
 
                 st.divider()
 
@@ -921,9 +881,13 @@ elif page == "🔍 APK Scanner":
                         f"features detected"
                     )
 
-                    feature_df = pd.DataFrame(
-                        {"Feature": detected_features}
-                    )
+                    feature_df = pd.DataFrame([
+                        {
+                            "Feature": feature,
+                            "Observed in": ", ".join(feature_sources.get(feature, [])) or "Unknown",
+                        }
+                        for feature in detected_features
+                    ])
 
                     st.dataframe(
                         feature_df,
@@ -980,7 +944,7 @@ elif page == "🔍 APK Scanner":
 
             try:
 
-                pdf_path = generate_pdf(
+                report_data, report_name = generate_pdf(
                     scan["file_name"],
                     scan["package_name"],
                     scan["prediction"],
@@ -989,22 +953,17 @@ elif page == "🔍 APK Scanner":
                     scan["permissions"],
                     scan["detected_features"],
                     scan["apk_size"],
-                    scan["analysis_time"]
+                    scan["analysis_time"],
+                    scan.get("model_name", "Random Forest"),
+                    scan.get("feature_sources", {}),
                 )
-
-                st.success(
-                    "PDF report generated successfully."
+                st.download_button(
+                    label="⬇️ Download PDF Report",
+                    data=report_data,
+                    file_name=report_name,
+                    mime="application/pdf",
+                    use_container_width=True,
                 )
-
-                with open(pdf_path, "rb") as pdf_file:
-
-                    st.download_button(
-                        label="⬇️ Download PDF Report",
-                        data=pdf_file.read(),
-                        file_name=os.path.basename(pdf_path),
-                        mime="application/pdf",
-                        use_container_width=True
-                    )
 
             except Exception as e:
 
@@ -1028,6 +987,7 @@ elif page == "🔍 APK Scanner":
 elif page == "📜 Scan History":
 
     st.title("Scan History")
+    st.caption("History is private to this browser session and clears when the session ends.")
 
     history = get_scan_history()
 
@@ -1082,14 +1042,7 @@ elif page == "📜 Scan History":
 
         if st.button("🗑️ Clear Scan History"):
 
-            conn = sqlite3.connect(DB_PATH)
-
-            conn.execute(
-                "DELETE FROM scan_history"
-            )
-
-            conn.commit()
-            conn.close()
+            st.session_state.scan_history = []
 
             st.success(
                 "Scan history cleared."
@@ -1105,147 +1058,67 @@ elif page == "📜 Scan History":
 elif page == "📊 Model Performance":
 
     st.title("Model Performance")
+    st.write("Held-out DREBIN dataset results from the latest training run.")
 
-    st.write(
-        "Random Forest performance on the held-out test dataset."
-    )
+    if not MODEL_COMPARISON_PATH.exists() or not MODEL_EVALUATION_PATH.exists():
+        st.warning("Evaluation reports are missing. Run `python train_model.py` from the project folder to create them.")
+    else:
+        comparison = pd.read_csv(MODEL_COMPARISON_PATH)
+        evaluation = json.loads(MODEL_EVALUATION_PATH.read_text(encoding="utf-8"))
+        if comparison.empty:
+            st.warning("The model comparison report has no results. Run training again.")
+        else:
+            comparison = comparison.sort_values("F1_Score", ascending=False)
+            st.dataframe(
+                comparison.rename(columns={
+                    "F1_Score": "Malware F1",
+                    "Training_and_Test_Time_Seconds": "Train + test time (s)",
+                }).style.format({
+                    "Accuracy": "{:.2%}",
+                    "Precision": "{:.2%}",
+                    "Recall": "{:.2%}",
+                    "Malware F1": "{:.2%}",
+                    "Train + test time (s)": "{:.2f}",
+                }),
+                use_container_width=True,
+                hide_index=True,
+            )
 
-    st.divider()
+            st.caption(
+                f"Dataset: {evaluation.get('dataset', 'Unknown')} · "
+                f"{evaluation.get('rows', '—'):,} samples · "
+                f"{evaluation.get('features', '—')} features · "
+                f"stratified {1 - evaluation.get('test_size', 0.2):.0%}/"
+                f"{evaluation.get('test_size', 0.2):.0%} train/test split · "
+                f"random state {evaluation.get('random_state', '—')}"
+            )
 
-    # Confusion matrix values from the held-out test set
-    true_benign = 1886
-    false_malware = 10
-    false_benign = 26
-    true_malware = 1086
+            metrics = evaluation.get("production_metrics", {})
+            matrix = metrics.get("confusion_matrix_labels_benign_malware", [])
+            if len(matrix) == 2 and all(len(row) == 2 for row in matrix):
+                tn, fp = matrix[0]
+                fn, tp = matrix[1]
+                total_test = int(tn + fp + fn + tp)
+                columns = st.columns(4)
+                columns[0].metric("Accuracy", f"{metrics.get('accuracy', 0):.2%}")
+                columns[1].metric("Malware precision", f"{metrics.get('precision_malware', 0):.2%}")
+                columns[2].metric("Malware recall", f"{metrics.get('recall_malware', 0):.2%}")
+                columns[3].metric("Malware F1", f"{metrics.get('f1_malware', 0):.2%}")
 
-    total_test = (
-        true_benign
-        + false_malware
-        + false_benign
-        + true_malware
-    )
+                st.subheader("Random Forest confusion matrix")
+                st.dataframe(pd.DataFrame(
+                    [[tn, fp], [fn, tp]],
+                    index=["Actual benign", "Actual malware"],
+                    columns=["Predicted benign", "Predicted malware"],
+                ), use_container_width=True)
+                st.caption(f"Confusion matrix covers {total_test:,} held-out samples.")
 
-    # Calculate evaluation metrics
-    accuracy = (
-        true_benign + true_malware
-    ) / total_test
-
-    precision = (
-        true_malware
-        / (true_malware + false_malware)
-    )
-
-    recall = (
-        true_malware
-        / (true_malware + false_benign)
-    )
-
-    f1_score = (
-        2 * precision * recall
-        / (precision + recall)
-    )
-
-    # Main metrics
-    col1, col2, col3, col4 = st.columns(4)
-
-    with col1:
-        st.metric(
-            "Accuracy",
-            f"{accuracy * 100:.2f}%"
-        )
-
-    with col2:
-        st.metric(
-            "Precision",
-            f"{precision * 100:.2f}%"
-        )
-
-    with col3:
-        st.metric(
-            "Recall",
-            f"{recall * 100:.2f}%"
-        )
-
-    with col4:
-        st.metric(
-            "F1-Score",
-            f"{f1_score * 100:.2f}%"
-        )
-
-    st.divider()
-
-    st.subheader("Test Dataset")
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        st.metric(
-            "Test Samples",
-            f"{total_test:,}"
-        )
-
-    with col2:
-        st.metric(
-            "Algorithm",
-            "Random Forest"
-        )
-
-    st.divider()
-
-    st.subheader("Confusion Matrix")
-
-    confusion_matrix = pd.DataFrame(
-        [
-            [true_benign, false_malware],
-            [false_benign, true_malware]
-        ],
-        index=[
-            "Actual Benign",
-            "Actual Malware"
-        ],
-        columns=[
-            "Predicted Benign",
-            "Predicted Malware"
-        ]
-    )
-
-    st.dataframe(
-        confusion_matrix,
-        use_container_width=True
-    )
-
-    st.divider()
-
-    st.subheader("Interpretation")
-
-    st.write(
-        f"""
-The model correctly classified **{true_benign:,} benign**
-applications and **{true_malware:,} malware/suspicious**
-applications in the held-out test set.
-
-It incorrectly classified **{false_malware} benign**
-applications as malware and **{false_benign} malware**
-applications as benign.
-
-**Accuracy:** {accuracy * 100:.2f}%
-
-**Precision:** {precision * 100:.2f}%
-
-**Recall:** {recall * 100:.2f}%
-
-**F1-Score:** {f1_score * 100:.2f}%
-"""
-    )
-
-    st.warning(
-        "These metrics represent performance on the held-out "
-        "test set and do not guarantee real-world APK detection "
-        "accuracy."
-    )
-        
-      
-    
+            st.warning(
+                evaluation.get(
+                    "note",
+                    "These dataset results do not establish real-world APK detection accuracy.",
+                )
+            )
 
 
 # ============================================================

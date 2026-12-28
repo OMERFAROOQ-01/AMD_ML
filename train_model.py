@@ -16,7 +16,7 @@ from sklearn.metrics import (
     accuracy_score, precision_score, recall_score, f1_score,
     confusion_matrix, classification_report,
 )
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.neural_network import MLPClassifier
 from sklearn.svm import LinearSVC
 from sklearn.tree import DecisionTreeClassifier
@@ -50,9 +50,15 @@ def main():
     if y.isna().any():
         raise ValueError("Unexpected target labels. Expected 'B' and 'S'.")
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.20, random_state=42, stratify=y
+    # Keep identical feature vectors in one partition. A row-level random
+    # split can otherwise place the same signature in both train and test.
+    feature_signatures = pd.util.hash_pandas_object(X, index=False).astype(str)
+    splitter = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)
+    train_indices, test_indices = next(
+        splitter.split(X, y, groups=feature_signatures)
     )
+    X_train, X_test = X.iloc[train_indices], X.iloc[test_indices]
+    y_train, y_test = y.iloc[train_indices], y.iloc[test_indices]
     print(f"Samples: {len(df):,} | Features: {X.shape[1]} | Train: {len(X_train):,} | Test: {len(X_test):,}")
     print("Labels: 0 = Benign (B), 1 = Malware/Suspicious (S)")
 
@@ -80,6 +86,7 @@ def main():
     }
 
     rows = []
+    model_evaluations = {}
     rf_model = None
     hybrid_models = {}
     for name, model in models.items():
@@ -97,6 +104,22 @@ def main():
             "Training_and_Test_Time_Seconds": elapsed,
         }
         rows.append(metrics)
+        model_evaluations[name] = {
+            "metrics": {
+                "accuracy": float(metrics["Accuracy"]),
+                "precision_malware": float(metrics["Precision"]),
+                "recall_malware": float(metrics["Recall"]),
+                "f1_malware": float(metrics["F1_Score"]),
+            },
+            "confusion_matrix_labels_benign_malware": confusion_matrix(
+                y_test, predictions, labels=[0, 1]
+            ).tolist(),
+            "classification_report": classification_report(
+                y_test, predictions, labels=[0, 1],
+                target_names=["Benign", "Malware/Suspicious"],
+                output_dict=True, zero_division=0,
+            ),
+        }
         print(
             f"Accuracy={metrics['Accuracy']:.4f} | "
             f"Precision={metrics['Precision']:.4f} | "
@@ -118,26 +141,49 @@ def main():
     joblib.dump(rf_model, MODEL_PATH)
     for filename, hybrid_model in hybrid_models.items():
         joblib.dump(hybrid_model, MODEL_DIR / filename)
-    cm = confusion_matrix(y_test, rf_predictions).tolist()
-    report = classification_report(
-        y_test, rf_predictions, target_names=["Benign", "Malware"], output_dict=True
-    )
+    signatures = pd.util.hash_pandas_object(X, index=False).astype(str)
+    split_signatures = pd.DataFrame({
+        "signature": signatures,
+        "label": y.to_numpy(),
+        "split": ["train" if index in X_train.index else "test" for index in X.index],
+    })
+    signature_labels = split_signatures.groupby("signature")["label"].nunique()
+    train_signatures = set(split_signatures.loc[split_signatures["split"] == "train", "signature"])
+    test_signatures = set(split_signatures.loc[split_signatures["split"] == "test", "signature"])
+    duplicate_overlap = train_signatures.intersection(test_signatures)
+    rf_evaluation = model_evaluations["Random Forest (production baseline)"]
+    rf_metrics = rf_evaluation["metrics"]
     metadata = {
         "dataset": DATASET_PATH.name,
         "rows": int(len(df)),
         "features": int(X.shape[1]),
         "test_size": 0.20,
+        "test_rows": int(len(X_test)),
+        "train_rows": int(len(X_train)),
+        "test_class_counts_benign_malware": {
+            "benign": int((y_test == 0).sum()),
+            "malware_suspicious": int((y_test == 1).sum()),
+        },
+        "test_size": float(len(X_test) / len(X)),
         "random_state": 42,
+        "evaluation_protocol": "One stratified group holdout from the DREBIN table; identical feature signatures are kept in one partition and all listed models use the same split.",
+        "validation_scope": "DREBIN dataset only. No independent labeled APK validation set is available.",
+        "exact_duplicate_audit": {
+            "repeated_feature_rows": int(signatures.duplicated(keep=False).sum()),
+            "feature_signatures_with_conflicting_labels": int((signature_labels > 1).sum()),
+            "identical_feature_signatures_in_both_splits": int(len(duplicate_overlap)),
+            "potential_exact_duplicate_split_leakage": bool(duplicate_overlap),
+        },
         "production_model": "RandomForestClassifier(n_estimators=100, random_state=42)",
         "production_metrics": {
-            "accuracy": float(accuracy_score(y_test, rf_predictions)),
-            "precision_malware": float(precision_score(y_test, rf_predictions)),
-            "recall_malware": float(recall_score(y_test, rf_predictions)),
-            "f1_malware": float(f1_score(y_test, rf_predictions)),
-            "confusion_matrix_labels_benign_malware": cm,
+            **rf_metrics,
+            "confusion_matrix_labels_benign_malware": rf_evaluation[
+                "confusion_matrix_labels_benign_malware"
+            ],
         },
-        "classification_report": report,
-        "note": "Held-out test split metrics; not a guarantee of real-world detection performance.",
+        "classification_report": rf_evaluation["classification_report"],
+        "model_evaluations": model_evaluations,
+        "note": "Held-out DREBIN metrics only. They do not establish detection performance on real-world APK files.",
     }
     (REPORT_DIR / "model_evaluation.json").write_text(json.dumps(metadata, indent=2))
 

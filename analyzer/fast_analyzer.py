@@ -1,6 +1,7 @@
 import os
 import time
 import zipfile
+from pathlib import Path
 from functools import lru_cache
 
 import joblib
@@ -14,10 +15,12 @@ from androguard.core.dex import DEX
 # CONFIGURATION
 # ============================================================
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+MODEL_DIR = PROJECT_ROOT / "model"
 MODEL_PATHS = {
-    "Random Forest": "model/malware_model.pkl",
-    "Hybrid MLP-SVM": "model/hybrid_mlp_svm.pkl",
-    "Hybrid MLP-Decision Tree": "model/hybrid_mlp_decision_tree.pkl",
+    "Random Forest": MODEL_DIR / "malware_model.pkl",
+    "Hybrid MLP-SVM": MODEL_DIR / "hybrid_mlp_svm.pkl",
+    "Hybrid MLP-Decision Tree": MODEL_DIR / "hybrid_mlp_decision_tree.pkl",
 }
 
 @lru_cache(maxsize=3)
@@ -33,8 +36,7 @@ def load_selected_model(model_name):
     return joblib.load(path)
 
 DATASET_PATH = (
-    "dataset/"
-    "drebin-215-dataset-5560malware-9476-benign.csv"
+    PROJECT_ROOT / "dataset" / "drebin-215-dataset-5560malware-9476-benign.csv"
 )
 
 # Maximum APK size accepted
@@ -45,6 +47,7 @@ LARGE_APK_THRESHOLD_MB = 20
 
 # Maximum DEX data read from each DEX file
 MAX_DEX_SCAN_MB = 50
+MAX_DEX_SCAN_BYTES = MAX_DEX_SCAN_MB * 1024 * 1024
 
 # Maximum number of DEX files scanned
 MAX_DEX_FILES = 20
@@ -75,15 +78,14 @@ FEATURE_LOOKUP = {
     for feature in FEATURES
 }
 
-SHORT_FEATURE_LOOKUP = {}
-
-for feature in FEATURES:
-
-    short_name = feature.split(".")[-1].lower()
-
-    if short_name not in SHORT_FEATURE_LOOKUP:
-
-        SHORT_FEATURE_LOOKUP[short_name] = feature
+# DREBIN permission columns are often the bare Android permission name
+# (for example, SEND_SMS). Only allow exact uppercase permission-name matches;
+# arbitrary API suffix matches can otherwise mark unrelated features.
+PERMISSION_FEATURE_LOOKUP = {
+    feature.lower(): feature
+    for feature in FEATURES
+    if feature and feature == feature.upper() and feature.replace("_", "").isalnum()
+}
 
 
 # Build a reusable Aho-Corasick matcher. The previous detailed scanner tested
@@ -183,45 +185,34 @@ def check_apk(apk_path):
 # PROCESS PERMISSIONS
 # ============================================================
 
-def process_permissions(
-    permissions,
-    feature_vector,
-    detected
-):
+def _record_feature_matches(matches, feature_vector, detected, feature_sources, source):
+    for feature in matches:
+        feature_vector[feature] = 1
+        detected.add(feature)
+        feature_sources.setdefault(feature, set()).add(source)
 
+
+def process_permissions(permissions, feature_vector, detected, feature_sources):
     for permission in permissions:
+        permission_lower = str(permission).lower()
+        feature = FEATURE_LOOKUP.get(permission_lower)
+        if feature is None:
+            short_name = permission_lower.rsplit(".", 1)[-1]
+            feature = PERMISSION_FEATURE_LOOKUP.get(short_name)
+        if feature is not None:
+            _record_feature_matches(
+                [feature], feature_vector, detected, feature_sources, "permission"
+            )
 
-        permission_lower = permission.lower()
 
-        # Exact feature match
-        if permission_lower in FEATURE_LOOKUP:
-
-            feature = FEATURE_LOOKUP[
-                permission_lower
-            ]
-
-            feature_vector[feature] = 1
-
-            detected.add(feature)
-
-            continue
-
-        # Short name match
-        short_name = (
-            permission
-            .split(".")[-1]
-            .lower()
-        )
-
-        if short_name in SHORT_FEATURE_LOOKUP:
-
-            feature = SHORT_FEATURE_LOOKUP[
-                short_name
-            ]
-
-            feature_vector[feature] = 1
-
-            detected.add(feature)
+def manifest_searchable_text(manifest_root):
+    """Collect decoded manifest tag and attribute text for intent indicators."""
+    parts = []
+    if manifest_root is not None:
+        for element in manifest_root.iter():
+            parts.append(str(element.tag))
+            parts.extend(str(value) for value in element.attrib.values())
+    return " ".join(parts)
 
 
 # ============================================================
@@ -231,30 +222,19 @@ def process_permissions(
 def scan_dex_data(
     dex_data,
     feature_vector,
-    detected
+    detected,
+    feature_sources=None,
+    source="DEX data",
 ):
 
-    # Convert once to lowercase
-    data = dex_data.lower()
-
-    for feature in FEATURES:
-
-        if feature in detected:
-            continue
-
-        feature_bytes = feature.lower().encode(
-            "utf-8",
-            errors="ignore"
-        )
-
-        if not feature_bytes:
-            continue
-
-        if feature_bytes in data:
-
-            feature_vector[feature] = 1
-
-            detected.add(feature)
+    # DEX string constants are stored in the file, including many API,
+    # intent, and URL indicators. Decode as Latin-1 to preserve every byte;
+    # the feature vocabulary itself is ASCII and matching is case-insensitive.
+    text = dex_data.decode("latin-1", errors="ignore")
+    matches = _find_features_in_text(text)
+    _record_feature_matches(
+        matches, feature_vector, detected, feature_sources if feature_sources is not None else {}, source
+    )
 
 
 # ============================================================
@@ -262,29 +242,20 @@ def scan_dex_data(
 # ============================================================
 
 def get_apk_information(apk_path):
-
     apk = APK(apk_path)
-
     try:
-
         package_name = apk.get_package()
-
     except Exception:
-
         package_name = "Unknown"
-
     try:
-
         permissions = apk.get_permissions()
-
     except Exception:
-
         permissions = []
-
-    return (
-        package_name,
-        permissions
-    )
+    try:
+        manifest_text = manifest_searchable_text(apk.get_android_manifest_xml())
+    except Exception:
+        manifest_text = ""
+    return package_name, permissions, manifest_text
 
 
 # ============================================================
@@ -295,6 +266,7 @@ def lightweight_analysis(
     apk_path,
     feature_vector,
     detected,
+    feature_sources=None,
     progress_callback=None
 ):
 
@@ -341,15 +313,9 @@ def lightweight_analysis(
                     dex_name
                 )
 
-                max_bytes = (
-                    MAX_DEX_SCAN_MB
-                    * 1024
-                    * 1024
-                )
-
                 bytes_to_read = min(
                     info.file_size,
-                    max_bytes
+                    MAX_DEX_SCAN_BYTES
                 )
 
                 with apk_zip.open(
@@ -363,7 +329,8 @@ def lightweight_analysis(
             scan_dex_data(
                 dex_data,
                 feature_vector,
-                detected
+                detected,
+                feature_sources,
             )
 
         except Exception:
@@ -396,19 +363,17 @@ def detailed_analysis(
     apk_path,
     feature_vector,
     detected,
+    feature_sources=None,
     progress_callback=None
 ):
     """Parse DEX files directly, avoiding unnecessary cross-reference graphs.
 
-    The previous AnalyzeAPK() call constructed a full Analysis graph although
-    this project only needs method names, class names and descriptors. Direct
-    DEX parsing keeps those same matching inputs while reducing overhead. If
-    direct parsing is incompatible with a particular DEX, fall back to the
-    original AnalyzeAPK path rather than silently losing its features.
+    Scan bounded raw DEX data for vocabulary indicators, then parse normal-size
+    DEX files for method-level identifiers. Parser failures do not trigger a
+    second, unbounded parse; the raw scan remains available for those files.
     """
     start_time = time.time()
     methods_checked = 0
-    direct_parse_failed = False
 
     with zipfile.ZipFile(apk_path, "r") as apk_zip:
         dex_names = [
@@ -418,12 +383,26 @@ def detailed_analysis(
 
         for dex_index, dex_name in enumerate(dex_names, start=1):
             try:
-                dex_data = apk_zip.read(dex_name)
+                info = apk_zip.getinfo(dex_name)
+                with apk_zip.open(dex_name) as dex_file:
+                    dex_data = dex_file.read(MAX_DEX_SCAN_BYTES)
+                scan_dex_data(dex_data, feature_vector, detected, feature_sources)
+
+                # Method-level matching is an additional signal for normal-size
+                # DEX files. Large expanded entries are scanned only up to the
+                # configured byte cap and are not fully materialized or parsed.
+                if info.file_size > MAX_DEX_SCAN_BYTES:
+                    if progress_callback:
+                        progress_callback(dex_index, len(dex_names))
+                    continue
                 dex = DEX(dex_data)
                 methods = dex.get_methods()
             except Exception:
-                direct_parse_failed = True
-                break
+                # Raw bounded DEX scanning above still contributes indicators;
+                # a DEX parser failure should not trigger an unbounded fallback.
+                if progress_callback:
+                    progress_callback(dex_index, len(dex_names))
+                continue
 
             for method in methods:
                 methods_checked += 1
@@ -434,9 +413,10 @@ def detailed_analysis(
                         method.get_descriptor() or "",
                     )
                     matches = _find_features_in_text(method_text)
-                    for feature in matches:
-                        feature_vector[feature] = 1
-                    detected.update(matches)
+                    _record_feature_matches(
+                        matches, feature_vector, detected, feature_sources if feature_sources is not None else {},
+                        "DEX method",
+                    )
                 except Exception:
                     continue
 
@@ -446,30 +426,7 @@ def detailed_analysis(
             if progress_callback:
                 progress_callback(dex_index, len(dex_names))
 
-    if direct_parse_failed:
-        # Compatibility fallback: retain the original full-analysis route for
-        # unusual DEX variants or Androguard versions that reject direct DEX.
-        from androguard.misc import AnalyzeAPK
-        _apk, _dex_objects, analysis = AnalyzeAPK(apk_path)
-        fallback_methods = analysis.get_methods()
-        for method in fallback_methods:
-            methods_checked += 1
-            try:
-                method_text = "{} {} {}".format(
-                    method.get_class_name() or "",
-                    method.get_name() or "",
-                    method.get_descriptor() or "",
-                )
-                matches = _find_features_in_text(method_text)
-                for feature in matches:
-                    feature_vector[feature] = 1
-                detected.update(matches)
-            except Exception:
-                continue
-            if progress_callback and methods_checked % 1000 == 0:
-                progress_callback(methods_checked, None)
-
-    return methods_checked, time.time() - start_time
+    return methods_checked, len(dex_names), time.time() - start_time
 
 
 # ============================================================
@@ -509,11 +466,7 @@ def analyze_apk(
 
     parse_start = time.time()
 
-    package_name, permissions = (
-        get_apk_information(
-            apk_path
-        )
-    )
+    package_name, permissions, manifest_text = get_apk_information(apk_path)
 
     parse_time = (
         time.time()
@@ -524,10 +477,11 @@ def analyze_apk(
     # PERMISSIONS
     # --------------------------------------------------------
 
-    process_permissions(
-        permissions,
-        feature_vector,
-        detected
+    feature_sources = {}
+    process_permissions(permissions, feature_vector, detected, feature_sources)
+    manifest_matches = _find_features_in_text(manifest_text)
+    _record_feature_matches(
+        manifest_matches, feature_vector, detected, feature_sources, "manifest"
     )
 
     # --------------------------------------------------------
@@ -541,6 +495,7 @@ def analyze_apk(
                 apk_path,
                 feature_vector,
                 detected,
+                feature_sources,
                 progress_callback
             )
         )
@@ -553,16 +508,15 @@ def analyze_apk(
 
     else:
 
-        methods_checked, analysis_time = (
+        methods_checked, dex_count, analysis_time = (
             detailed_analysis(
                 apk_path,
                 feature_vector,
                 detected,
+                feature_sources,
                 progress_callback
             )
         )
-
-        dex_count = 0
 
         analysis_mode = (
             "DETAILED APK MODE"
@@ -660,6 +614,11 @@ def analyze_apk(
 
         "detected_features":
             detected_features,
+
+        "feature_sources": {
+            feature: sorted(feature_sources.get(feature, set()))
+            for feature in detected_features
+        },
 
         "methods_checked":
             methods_checked,
