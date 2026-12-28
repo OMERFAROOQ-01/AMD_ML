@@ -16,7 +16,7 @@
     "bindings": [ { "name": "APP", "class_name": "AppContainer" } ]
   },
   "exports": {
-    "AppContainer": { "type": "durable_object", "storage": "sqlite" }
+    "AppContainer": { "type": "durable-object", "storage": "sqlite" }
   },
   "limits": { "cpu_ms": 300000 }
 }
