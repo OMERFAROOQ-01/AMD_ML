@@ -25,307 +25,168 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# ============================================================
-# MIDNIGHT CYBERSECURITY UI THEME
-# ============================================================
-
-st.markdown("""
-<style>
-
-/* Main application */
-.stApp {
-    background: #0B1220;
-    color: #EAF2FF;
-}
-
-/* Main content spacing */
-.block-container {
-    max-width: 1500px;
-    padding-top: 2rem;
-    padding-bottom: 3rem;
-}
-
-/* Headings */
-h1, h2, h3 {
-    color: #F1F5F9 !important;
-    font-weight: 750 !important;
-    letter-spacing: -0.5px;
-}
-
-h1 {
-    font-size: 2.5rem !important;
-}
-
-p, label, .stMarkdown {
-    color: #CBD5E1;
-}
-
-/* Sidebar */
-section[data-testid="stSidebar"] {
-    background: #080F1C;
-    border-right: 1px solid #1E293B;
-}
-
-section[data-testid="stSidebar"] > div {
-    padding-top: 2rem;
-}
-
-section[data-testid="stSidebar"] .stRadio label {
-    color: #CBD5E1 !important;
-    font-weight: 600;
-}
-
-/* Sidebar navigation hover */
-section[data-testid="stSidebar"] .stRadio label:hover {
-    color: #00D4FF !important;
-}
-
-/* Metric cards */
-div[data-testid="stMetric"] {
-    background: linear-gradient(145deg, #111C2E, #142238);
-    border: 1px solid #24364F;
-    border-radius: 16px;
-    padding: 18px;
-    box-shadow: 0 5px 18px rgba(0,0,0,0.18);
-}
-
-div[data-testid="stMetricLabel"] {
-    color: #94A3B8 !important;
-}
-
-div[data-testid="stMetricValue"] {
-    color: #00D4FF !important;
-    font-weight: 800 !important;
-}
-
-/* Buttons */
-.stButton > button {
-    background: #142238;
-    color: #EAF2FF;
-    border: 1px solid #29415F;
-    border-radius: 10px;
-    min-height: 44px;
-    font-weight: 650;
-    transition: all 0.2s ease;
-}
-
-.stButton > button:hover {
-    border-color: #00D4FF;
-    color: #00D4FF;
-    background: #192D46;
-}
-
-/* Primary button */
-.stButton > button[kind="primary"] {
-    background: linear-gradient(90deg, #00B8D9, #0077FF);
-    color: #FFFFFF;
-    border: none;
-}
-
-.stButton > button[kind="primary"]:hover {
-    background: linear-gradient(90deg, #00D4FF, #1687FF);
-    color: #FFFFFF;
-}
-
-/* APK upload area */
-section[data-testid="stFileUploader"] {
-    background: #111C2E;
-    border: 1px dashed #00AFCB;
-    border-radius: 16px;
-    padding: 15px;
-}
-
-/* Select boxes */
-div[data-baseweb="select"] > div {
-    background: #111C2E;
-    border-color: #29415F;
-    border-radius: 10px;
-}
-
-/* Text inputs */
-.stTextInput input,
-.stNumberInput input,
-.stTextArea textarea {
-    background: #111C2E;
-    color: #EAF2FF;
-    border: 1px solid #29415F;
-    border-radius: 10px;
-}
-
-/* Dataframes */
-div[data-testid="stDataFrame"] {
-    border: 1px solid #24364F;
-    border-radius: 12px;
-    overflow: hidden;
-}
-
-/* Tabs */
-button[data-baseweb="tab"] {
-    color: #94A3B8;
-    font-weight: 650;
-}
-
-button[data-baseweb="tab"][aria-selected="true"] {
-    color: #00D4FF;
-}
-
-/* Alerts */
-div[data-testid="stAlert"] {
-    border-radius: 12px;
-}
-
-/* Progress bar */
-div[data-testid="stProgress"] > div > div {
-    background-color: #00D4FF;
-}
-
-/* Dividers */
-hr {
-    border-color: #24364F !important;
-}
-
-/* Hide Streamlit branding */
-footer {
-    visibility: hidden;
-}
-
-#MainMenu {
-    visibility: hidden;
-}
-
-</style>
-""", unsafe_allow_html=True)
-
 
 # ============================================================
-# CLEAN MINIMAL UI
+# DARK SECURITY UI — inspired by the supplied black / neon-yellow reference
 # ============================================================
 
-# st.markdown(
-#     """
-# <style>
-# .stApp {
-#     background: #0b0d12;
-#     color: #f4f4f5;
-# }
+st.markdown(
+    """
+    <style>
+    :root {
+        --ink: #090b0a;
+        --panel: #121513;
+        --panel-raised: #191d1a;
+        --line: #292e29;
+        --muted: #9da49a;
+        --paper: #f1f3e9;
+        --acid: #e9f20a;
+        --acid-soft: #cbd20a;
+    }
+    .stApp {
+        background:
+            radial-gradient(ellipse at 78% 0%, rgba(233,242,10,.075), transparent 28%),
+            radial-gradient(ellipse at 12% 34%, rgba(111,126,24,.055), transparent 26%),
+            var(--ink);
+        color: var(--paper);
+    }
+    .block-container { max-width: 1440px; padding-top: 2rem; padding-bottom: 3.5rem; }
+    h1, h2, h3, h4 { color: var(--paper) !important; letter-spacing: -.035em !important; }
+    h1 { font-size: clamp(2rem, 4vw, 3.2rem) !important; font-weight: 800 !important; }
+    h2 { font-size: 1.65rem !important; font-weight: 750 !important; }
+    h3 { font-size: 1.1rem !important; font-weight: 700 !important; }
+    p, .stCaption, [data-testid="stMarkdownContainer"] li { color: #b5bbb1; }
+    hr { border-color: var(--line) !important; margin: 1.7rem 0 !important; }
 
-# .block-container {
-#     max-width: 1450px;
-#     padding-top: 2.2rem;
-#     padding-bottom: 3rem;
-# }
+    section[data-testid="stSidebar"] {
+        background: #0d100e;
+        border-right: 1px solid var(--line);
+    }
+    section[data-testid="stSidebar"] > div { padding-top: 1.4rem; }
+    section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h2 { color: var(--acid) !important; }
+    section[data-testid="stSidebar"] .stRadio [role="radiogroup"] { gap: .4rem; }
+    section[data-testid="stSidebar"] .stRadio label {
+        border: 1px solid transparent;
+        border-radius: 12px;
+        padding: .58rem .7rem;
+        color: #c1c7bd !important;
+        transition: background .15s ease, border-color .15s ease;
+    }
+    section[data-testid="stSidebar"] .stRadio label:hover {
+        background: #181c18;
+        border-color: var(--line);
+    }
+    section[data-testid="stSidebar"] [data-checked="true"] label,
+    section[data-testid="stSidebar"] .stRadio label:has(input:checked) {
+        background: rgba(233,242,10,.11);
+        border-color: rgba(233,242,10,.35);
+        color: var(--acid) !important;
+    }
 
-# h1 {
-#     font-size: 2.5rem !important;
-#     font-weight: 750 !important;
-#     letter-spacing: -0.05em !important;
-#     color: #f4f4f5 !important;
-# }
+    div[data-testid="stMetric"] {
+        min-height: 112px;
+        background: linear-gradient(145deg, #171b18, #111411);
+        border: 1px solid var(--line);
+        border-radius: 17px;
+        padding: 18px 20px;
+        box-shadow: 0 10px 28px rgba(0,0,0,.14);
+    }
+    div[data-testid="stMetricLabel"] { color: #9da49a !important; font-size: .83rem !important; }
+    div[data-testid="stMetricValue"] { color: var(--paper) !important; font-weight: 800 !important; }
+    div[data-testid="stMetricDelta"] { color: var(--acid) !important; }
 
-# h2 {
-#     font-size: 1.55rem !important;
-#     font-weight: 700 !important;
-#     letter-spacing: -0.035em !important;
-#     color: #f4f4f5 !important;
-# }
+    .stButton > button, .stDownloadButton > button {
+        min-height: 45px;
+        border-radius: 12px;
+        border: 1px solid #343a32;
+        background: #191d19;
+        color: var(--paper);
+        font-weight: 700;
+        transition: transform .15s ease, background .15s ease, border-color .15s ease;
+    }
+    .stButton > button:hover, .stDownloadButton > button:hover {
+        transform: translateY(-1px);
+        border-color: var(--acid);
+        color: var(--acid);
+        background: #20251d;
+    }
+    .stButton > button[kind="primary"] {
+        background: var(--acid);
+        color: #11130b;
+        border: 0;
+        box-shadow: 0 7px 22px rgba(233,242,10,.13);
+    }
+    .stButton > button[kind="primary"]:hover { background: #f5ff18; color: #11130b; }
 
-# h3 {
-#     font-size: 1.05rem !important;
-#     font-weight: 650 !important;
-#     color: #e4e4e7 !important;
-# }
+    section[data-testid="stFileUploader"] {
+        background: linear-gradient(145deg, #171b18, #111411);
+        border: 1px dashed #596044;
+        border-radius: 18px;
+        padding: 12px;
+    }
+    section[data-testid="stFileUploader"] small { color: var(--muted) !important; }
+    div[data-testid="stDataFrame"] {
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        overflow: hidden;
+    }
+    div[data-testid="stAlert"] { border-radius: 13px; border: 1px solid var(--line); }
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        background: linear-gradient(150deg, rgba(25,29,26,.95), rgba(16,19,17,.95));
+        border-color: var(--line) !important;
+        border-radius: 17px !important;
+    }
+    div[data-testid="stProgress"] > div > div { background: var(--acid) !important; }
+    div[data-baseweb="select"] > div, div[data-baseweb="input"] > div {
+        background: #151915;
+        border-color: #343a32;
+        border-radius: 11px;
+        color: var(--paper);
+    }
+    .app-hero {
+        position: relative;
+        overflow: hidden;
+        padding: clamp(24px, 4vw, 42px);
+        margin: 0 0 1.4rem 0;
+        border: 1px solid #333a25;
+        border-radius: 24px;
+        background:
+          radial-gradient(circle at 86% 46%, rgba(233,242,10,.18), transparent 21%),
+          linear-gradient(115deg, #171a16 0%, #111411 66%, #1c2010 100%);
+        box-shadow: 0 18px 45px rgba(0,0,0,.22);
+    }
+    .app-hero:after {
+        content: "";
+        position: absolute;
+        width: 200px; height: 200px; right: 8%; top: -90px;
+        border: 1px solid rgba(233,242,10,.18);
+        transform: rotate(35deg);
+        box-shadow: 25px 25px 0 rgba(233,242,10,.025), 50px 50px 0 rgba(233,242,10,.02);
+        pointer-events: none;
+    }
+    .hero-tag {
+        display: inline-flex; align-items: center; gap: 8px;
+        color: var(--acid); font-size: .72rem; font-weight: 800;
+        letter-spacing: .14em; text-transform: uppercase;
+        border: 1px solid rgba(233,242,10,.28); border-radius: 999px;
+        background: rgba(233,242,10,.07); padding: 7px 11px;
+    }
+    .hero-title { margin: 17px 0 9px; color: var(--paper); font-size: clamp(2.1rem, 5vw, 3.6rem); line-height: 1.02; font-weight: 850; letter-spacing: -.06em; }
+    .hero-title span { color: var(--acid); }
+    .hero-copy { max-width: 590px; margin: 0; color: #aeb5a9; font-size: 1rem; line-height: 1.65; }
+    .hero-foot { margin-top: 24px; color: #858d81; font-size: .78rem; letter-spacing: .035em; }
+    .section-kicker { color: var(--acid); font-size: .7rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; margin: .25rem 0 .45rem; }
+    footer, #MainMenu { visibility: hidden; }
 
-# p, .stCaption {
-#     color: #a1a1aa;
-# }
-
-# hr {
-#     border-color: #20232d !important;
-# }
-
-# section[data-testid="stSidebar"] {
-#     background: #090b10;
-#     border-right: 1px solid #20232d;
-# }
-
-# section[data-testid="stSidebar"] > div {
-#     padding-top: 1.8rem;
-# }
-
-# section[data-testid="stSidebar"] .stRadio label {
-#     color: #a1a1aa;
-#     font-weight: 500;
-# }
-
-# div[data-testid="stMetric"] {
-#     background: #11141b;
-#     border: 1px solid #20232d;
-#     border-radius: 16px;
-#     padding: 17px;
-# }
-
-# div[data-testid="stMetricLabel"] {
-#     color: #71717a !important;
-# }
-
-# div[data-testid="stMetricValue"] {
-#     color: #f4f4f5 !important;
-#     font-weight: 750 !important;
-# }
-
-# .stButton > button {
-#     border-radius: 12px;
-#     border: 1px solid #292d38;
-#     background: #151821;
-#     color: #f4f4f5;
-#     font-weight: 600;
-#     min-height: 44px;
-# }
-
-# .stButton > button:hover {
-#     border-color: #71717a;
-#     background: #1b1e27;
-# }
-
-# .stButton > button[kind="primary"] {
-#     background: #f4f4f5;
-#     color: #090b10;
-#     border: none;
-# }
-
-# .stButton > button[kind="primary"]:hover {
-#     background: #ffffff;
-# }
-
-# section[data-testid="stFileUploader"] {
-#     background: #11141b;
-#     border: 1px dashed #343844;
-#     border-radius: 16px;
-#     padding: 10px;
-# }
-
-# div[data-testid="stDataFrame"] {
-#     border: 1px solid #20232d;
-#     border-radius: 14px;
-#     overflow: hidden;
-# }
-
-# div[data-testid="stAlert"] {
-#     border-radius: 14px;
-#     border: 1px solid #292d38;
-# }
-
-# footer {
-#     visibility: hidden;
-# }
-
-# #MainMenu {
-#     visibility: hidden;
-# }
-# </style>
-# """,
-#     unsafe_allow_html=True
-# )
+    @media (max-width: 700px) {
+        .block-container { padding-top: 1.2rem; }
+        .app-hero { border-radius: 18px; }
+        div[data-testid="stMetric"] { min-height: 96px; padding: 14px; }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True
+)
 
 
 # ============================================================
@@ -626,8 +487,8 @@ def generate_pdf(
 # SIDEBAR
 # ============================================================
 
-st.sidebar.markdown("## 🛡️ Malware Detector")
-st.sidebar.caption("Android security analysis")
+st.sidebar.markdown("## ◈ SENTINEL")
+st.sidebar.caption("ANDROID APK INTELLIGENCE")
 
 st.sidebar.divider()
 
@@ -650,15 +511,20 @@ page = st.sidebar.radio(
 
 if page == "🏠 Dashboard":
 
-    st.success("SYSTEM ONLINE")
-
-    st.title("Android Malware Detection")
-
-    st.write(
-        "Static APK analysis powered by machine learning. "
-        "Inspect Android applications without installing "
-        "or executing them."
+    st.markdown(
+        """
+        <section class="app-hero">
+          <div class="hero-tag"><span>●</span> ANDROID THREAT LAB</div>
+          <div class="hero-title">Know what’s<br><span>inside your APK.</span></div>
+          <p class="hero-copy">Inspect Android apps with static analysis and machine learning.
+          Review permissions, indicators, and model predictions without installing or running the APK.</p>
+          <div class="hero-foot">STATIC ANALYSIS &nbsp;·&nbsp; DREBIN FEATURES &nbsp;·&nbsp; ML CLASSIFICATION</div>
+        </section>
+        """,
+        unsafe_allow_html=True
     )
+
+    st.markdown('<div class="section-kicker">At a glance</div>', unsafe_allow_html=True)
 
     st.divider()
 
@@ -697,13 +563,14 @@ if page == "🏠 Dashboard":
 
     st.divider()
 
-    st.subheader("Quick overview")
+    st.markdown('<div class="section-kicker">Platform capabilities</div>', unsafe_allow_html=True)
+    st.subheader("A safer first look at Android apps")
 
     col1, col2, col3 = st.columns(3)
 
     with col1:
         with st.container(border=True):
-            st.subheader("🔍 Static Analysis")
+            st.subheader("⌕  Static analysis")
             st.caption(
                 "Inspect APK structure, permissions, "
                 "DEX data and static indicators."
@@ -711,7 +578,7 @@ if page == "🏠 Dashboard":
 
     with col2:
         with st.container(border=True):
-            st.subheader("🧠 Machine Learning")
+            st.subheader("◈  Machine learning")
             st.caption(
                 "A Random Forest model evaluates "
                 "the extracted Android features."
@@ -719,7 +586,7 @@ if page == "🏠 Dashboard":
 
     with col3:
         with st.container(border=True):
-            st.subheader("📄 Security Reports")
+            st.subheader("↗  Scan reports")
             st.caption(
                 "Store scan history and generate "
                 "downloadable PDF reports."
@@ -757,7 +624,7 @@ if page == "🏠 Dashboard":
 
 elif page == "🔍 APK Scanner":
 
-    st.success("STATIC ANALYSIS")
+    st.markdown('<div class="section-kicker">Static analysis workspace</div>', unsafe_allow_html=True)
 
     st.title("Scan an APK")
 
