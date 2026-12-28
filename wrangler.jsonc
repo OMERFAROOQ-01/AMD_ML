@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "amd-ml-scanner",
+  "name": "amd-ml",
   "main": "cloudflare/worker.js",
   "compatibility_date": "2026-12-28",
   "workers_dev": true,
