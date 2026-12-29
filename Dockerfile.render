@@ -1,9 +1,7 @@
 FROM python:3.11-slim
-COPY --from=caddy:2.11.9-alpine /usr/bin/caddy /usr/bin/caddy
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    AMD_ML_MAX_UPLOAD_BYTES=94371840 \
     STREAMLIT_SERVER_MAXUPLOADSIZE=90
 
 WORKDIR /app
@@ -13,5 +11,5 @@ COPY . .
 RUN useradd --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /app
 USER appuser
-EXPOSE 10000
-CMD ["sh", "/app/start-render.sh"]
+EXPOSE 8501
+CMD ["sh", "-c", "streamlit run app.py --server.address=0.0.0.0 --server.port=${PORT:-8501} --server.headless=true"]
