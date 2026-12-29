@@ -53,7 +53,8 @@ async def scan_apk(
                     break
                 total += len(chunk)
                 if total > MAX_UPLOAD_BYTES:
-                    raise HTTPException(status_code=413, detail="APK exceeds the 1 GB upload limit.")
+                    limit_mib = max(1, MAX_UPLOAD_BYTES // (1024 * 1024))
+                    raise HTTPException(status_code=413, detail=f"APK exceeds the {limit_mib} MiB upload limit.")
                 temp_file.write(chunk)
 
         result = await run_in_threadpool(_analyze, temp_path, model_name)
